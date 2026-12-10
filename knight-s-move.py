@@ -1,5 +1,4 @@
 from tkinter import *
-from random import choice
 
 
 def possible_moves(row: int, col: int) -> list:
@@ -18,6 +17,74 @@ def possible_moves(row: int, col: int) -> list:
         if 0 <= r < 10 and 0 <= c < 10 and board[r][c] == 0:
             moves.append((r, c))
     return moves
+
+
+def find_pair(row: int, col: int, pairs: dict, visited: set) -> bool:
+    """
+    Поиск пары клеток с возможным перераспределением прежних пар
+    :param row: номер строки свободной клетки
+    :param col: номер столбца свободной клетки
+    :param pairs: словарь уже найденных пар
+    :param visited: множество проверенных клеток за текущий поиск
+    :return: True, если удалось добавить пару, иначе False
+    :rtype: bool
+    """
+    for cell in possible_moves(row, col):
+        if cell in visited:
+            continue
+        visited.add(cell)
+        if cell not in pairs:
+            pairs[cell] = (row, col)
+            return True
+        old_row, old_col = pairs[cell]
+        if find_pair(old_row, old_col, pairs, visited):
+            pairs[cell] = (row, col)
+            return True
+    return False
+
+
+def matching_size() -> int:
+    """
+    Нахождение максимального количества непересекающихся пар свободных клеток
+    :return: количество пар клеток, соединённых ходом коня
+    :rtype: int
+    """
+    pairs = {}
+    for row in range(10):
+        for col in range(10):
+            if (row + col) % 2 == 0 and board[row][col] == 0:
+                find_pair(row, col, pairs, set())
+    return len(pairs)
+
+
+def best_move(moves: list) -> tuple:
+    """
+    Выбор хода компьютера с учётом всех ответов игрока и исходов игры
+    :param moves: непустой список допустимых ходов компьютера
+    :return: координаты выбранной клетки
+    :rtype: tuple
+    """
+    best = moves[0]
+    best_score = (9, 9)
+    for row, col in moves:
+        board[row][col] = -1
+        replies = possible_moves(row, col)
+        before = matching_size()
+        losing_replies = 0
+        for r, c in replies:
+            board[r][c] = -1
+            after = matching_size()
+            board[r][c] = 0
+            # Если число пар не уменьшилось, игрок может победить.
+            if before == after:
+                losing_replies += 1
+        board[row][col] = 0
+        # Сначала избегаем проигрышных ответов, затем ограничиваем выбор игрока.
+        score = (losing_replies, len(replies))
+        if score < best_score:
+            best_score = score
+            best = (row, col)
+    return best
 
 
 def available_moves() -> list:
@@ -86,7 +153,7 @@ def player_move(row: int, col: int) -> None:
         place_number(row, col)
         moves = available_moves()
         if moves:
-            r, c = choice(moves)
+            r, c = best_move(moves)
             place_number(r, c)
         error_label['text'] = ''
         show_board()
